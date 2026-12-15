@@ -376,7 +376,7 @@ html.lkd #lk{display:flex}.lkb{width:100%;max-width:340px}.lkb input{margin-top:
   function byDate(a,b){ return a.d<b.d?-1:a.d>b.d?1:a.id-b.id; }
   function supData(k,all){
     var X=window.SUPX, old=X?X.old(k):null, since=old?old.d:"";
-    var from=(!all&&sFrom&&sFrom>since)?sFrom:since, to=(!all&&sTo)?sTo:"9999-12-31";
+    var from=(!all&&sFrom)?(sFrom>since?sFrom:since):"0000-01-01", to=(!all&&sTo)?sTo:"9999-12-31";
     var P=[];
     items.forEach(function(i){ if(i.kind==="job"&&i.cost>0&&((i.supplier||"").trim()||"بدون مورّد")===k) P.push({id:i.id,d:i.date,t:"job",n:i.title,a:i.cost}); });
     (X?X.ent(k):[]).forEach(function(e){ if(e.t==="take") P.push({id:e.id,d:e.d,t:"take",n:e.n||"بند",a:e.a}); });
