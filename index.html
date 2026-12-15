@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<script>var APP_V=12;(function(){function sw(h){if(window.__sw)return;window.__sw=1;document.open();document.write(h);document.close()}try{var o=JSON.parse(localStorage.getItem("sm_ov")||"null");if(o&&o.html){document.addEventListener("DOMContentLoaded",function(){if(o.v>APP_V||document.querySelectorAll("#bnav").length>1)sw(o.html)})}}catch(e){}})();</script>
+<script>var APP_V=13;(function(){function sw(h){if(window.__sw)return;window.__sw=1;document.open();document.write(h);document.close()}try{var o=JSON.parse(localStorage.getItem("sm_ov")||"null");if(o&&o.html){document.addEventListener("DOMContentLoaded",function(){if(o.v>APP_V||document.querySelectorAll("#bnav").length>1)sw(o.html)})}}catch(e){}})();</script>
 <title>حسابات الورشة</title>
 <meta name="claude:search" content="برنامج حسابات لورشة صيانة موبايلات. فيه تبويب للورشة (إيراد الشغل وتكلفة القطع والربح)، وتبويب منفصل للمصاريف، وتبويب للموردين اللي بتشتري منهم القطع. بيشتغل على الموبايل بالعربي وتقدر تعدّل أي حاجة سجلتها، وفيه نسخ احتياطي للبيانات. شبه دفتر يومية رقمي.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -394,7 +394,7 @@ html.lkd #lk{display:flex}.lkb{width:100%;max-width:340px}.lkb input{margin-top:
     var t=document.createElement("button"); t.type="button"; t.className="cx"; li.appendChild(t);
     var f=document.createElement("div"); li.appendChild(f);
     function inp(ph,m,type){ var e=document.createElement("input"); e.placeholder=ph; if(m) e.inputMode=m; if(type) e.type=type; e.style.marginTop="8px"; f.appendChild(e); return e; }
-    var na=inp("اسم المورد"); na.setAttribute("list","sups"); var am=inp("الحساب القديم (جنيه)","decimal"); var dl=document.createElement("div"); dl.textContent="تاريخ الحساب القديم (الشغل اللي بعده بيتحسب عليه)"; dl.style.cssText="margin-top:10px;font-size:13px;color:var(--mute)"; f.appendChild(dl); var da=inp("","","date"); da.value=today();
+    var na=inp("اسم المورد"); na.setAttribute("list","sups"); var am=inp("الحساب القديم (جنيه)","decimal"); var dl=document.createElement("div"); dl.textContent="تاريخ الحساب القديم"; dl.style.cssText="margin-top:10px;font-size:13px;color:var(--mute)"; f.appendChild(dl); var da=inp("","","date"); da.value=today();
     var sv=document.createElement("button"); sv.type="button"; sv.className="save"; sv.style.marginTop="8px"; sv.textContent="حفظ المورد وحسابه القديم"; f.appendChild(sv);
     sv.onclick=function(){ var n=na.value.trim(); if(!n||am.value==="") return; X.setOld(n,nn(am.value),da.value||today()); addOpen=false; render(); };
     function sh(){ f.style.display=addOpen?"block":"none"; t.textContent=(addOpen?"− ":"+ ")+"إضافة مورد بحسابه القديم"; }
@@ -842,5 +842,487 @@ draw();banner();setTimeout(function(){g("bkb").innerHTML=""},7000);var st0=g("st
 })();
 </script>
 
+
+<style id="miccss">
+.mwrap{display:flex;gap:6px;align-items:center;margin-top:8px}
+.mwrap>input,.mwrap>textarea{margin-top:0!important;flex:1 1 auto;min-width:0}
+.mbtn{flex:0 0 auto;width:42px;height:42px;border-radius:50%;border:1px solid #0b7a63;background:#fff;color:#0b7a63;font-size:19px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.mbtn:active{background:#e6f4ef}
+.mbtn.on{background:#c62828;border-color:#c62828;color:#fff;animation:mp 1s infinite}
+@keyframes mp{0%,100%{opacity:1}50%{opacity:.55}}
+</style>
+
+<script id="micscript">
+(function(){
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR) return;
+  var busy=null;
+  function supported(el){
+    if(!el || el.tagName!=="INPUT" && el.tagName!=="TEXTAREA") return false;
+    if(el.tagName==="INPUT"){
+      var t=(el.type||"text").toLowerCase();
+      if(["date","file","hidden","password","checkbox","radio","color","range"].indexOf(t)>=0) return false;
+    }
+    if(el.closest(".mwrap")) return false;
+    if(el.dataset.micdone) return false;
+    return true;
+  }
+  function decorate(el){
+    el.dataset.micdone="1";
+    var wrap=document.createElement("div");
+    wrap.className="mwrap";
+    el.parentNode.insertBefore(wrap, el);
+    var b=document.createElement("button");
+    b.type="button"; b.className="mbtn"; b.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0"></path><line x1="12" y1="18" x2="12" y2="22"></line><line x1="8" y1="22" x2="16" y2="22"></line></svg>';
+    b.setAttribute("aria-label","اكتب بالصوت");
+    wrap.appendChild(el); wrap.appendChild(b);
+    b.onclick=function(ev){
+      ev.preventDefault(); ev.stopPropagation();
+      if(busy){ try{busy.stop()}catch(e){} busy=null; }
+      if(b.classList.contains("on")){ b.classList.remove("on"); return; }
+      var r=new SR();
+      r.lang="ar-EG"; r.interimResults=true; r.continuous=false; r.maxAlternatives=1;
+      var base=el.value||"";
+      busy=r; b.classList.add("on");
+      r.onresult=function(e){
+        var txt="";
+        for(var i=e.resultIndex;i<e.results.length;i++) txt+=e.results[i][0].transcript;
+        el.value=(base?base+" ":"")+txt;
+        el.dispatchEvent(new Event("input",{bubbles:true}));
+        el.dispatchEvent(new Event("change",{bubbles:true}));
+      };
+      r.onerror=function(){ b.classList.remove("on"); busy=null; };
+      r.onend=function(){ b.classList.remove("on"); if(busy===r) busy=null; };
+      try{ r.start(); }catch(e){ b.classList.remove("on"); busy=null; }
+    };
+  }
+  function scan(root){
+    var list=(root||document).querySelectorAll("input,textarea");
+    for(var i=0;i<list.length;i++){ if(supported(list[i])) decorate(list[i]); }
+  }
+  var mo=new MutationObserver(function(muts){
+    for(var i=0;i<muts.length;i++){
+      var m=muts[i];
+      if(m.type==="childList"){
+        for(var j=0;j<m.addedNodes.length;j++){
+          var n=m.addedNodes[j];
+          if(n.nodeType===1){ if(n.matches&&n.matches("input,textarea")){ if(supported(n)) decorate(n); } scan(n); }
+        }
+      }
+    }
+  });
+  function boot(){ scan(document); mo.observe(document.body,{childList:true,subtree:true}); }
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",boot); else boot();
+})();
+</script>
+
+<script id="syncscript">
+/* ===== مزامنة بين الجهازين (مشفرة) ===== */
+(function(){
+  var IK="shop-manager-v1", EK="shop-extra-v1", CK="sm-sync-v1";
+  var UPD="https://textdb.online/update", RD="https://textdb.online/";
+  var ITER=150000, DBN="sm-sync-db", ST="keys", DK="dek";
+  var cfg=null, dek=null, busy=false, applying=false, pend=null, tmSave=null, tmRetry=null, lastErr="";
+
+  function now(){ return Date.now(); }
+  function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+  function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+  function gid(i){ return document.getElementById(i); }
+
+  /* ---------- التشفير ---------- */
+  function b64(buf){ var u=new Uint8Array(buf),s="",i; for(i=0;i<u.length;i+=4096){ s+=String.fromCharCode.apply(null,u.subarray(i,i+4096)); } return btoa(s); }
+  function ub64(s){ var b=atob(s),u=new Uint8Array(b.length),i; for(i=0;i<b.length;i++)u[i]=b.charCodeAt(i); return u; }
+  function norm(c){ return String(c||"").toUpperCase().replace(/[^A-Z0-9]/g,""); }
+  function hex(buf){ var u=new Uint8Array(buf),s="",i; for(i=0;i<u.length;i++)s+=("0"+u[i].toString(16)).slice(-2); return s; }
+  function sha(t){ return crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)); }
+  function keyFor(c){ return sha("ws1|"+norm(c)).then(function(h){ return "wsh"+hex(h).slice(0,24); }); }
+  function saltFor(c){ return sha("ws-salt|"+norm(c)).then(function(h){ return new Uint8Array(h).slice(0,16); }); }
+  function kekFor(c,salt,it){
+    return crypto.subtle.importKey("raw",new TextEncoder().encode("ws-pbkdf2|"+norm(c)),"PBKDF2",false,["deriveKey"]).then(function(km){
+      return crypto.subtle.deriveKey({name:"PBKDF2",salt:salt,iterations:it,hash:"SHA-256"},km,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+    });
+  }
+  function enc(txt){
+    var iv=crypto.getRandomValues(new Uint8Array(12));
+    return crypto.subtle.encrypt({name:"AES-GCM",iv:iv},dek,new TextEncoder().encode(txt)).then(function(ct){
+      return "WSS1."+b64(iv)+"."+b64(ct);
+    });
+  }
+  function dec(s){
+    var p=String(s||"").trim().split(".");
+    if(p.length!==3||p[0]!=="WSS1") return Promise.reject(new Error("format"));
+    return crypto.subtle.decrypt({name:"AES-GCM",iv:ub64(p[1])},dek,ub64(p[2])).then(function(pt){ return new TextDecoder().decode(pt); });
+  }
+
+  /* ---------- خزن المفتاح (IndexedDB) ---------- */
+  function idb(){ return new Promise(function(res,rej){
+    if(!window.indexedDB) return rej(new Error("noidb"));
+    var r=indexedDB.open(DBN,1);
+    r.onupgradeneeded=function(){ try{ r.result.createObjectStore(ST); }catch(e){} };
+    r.onsuccess=function(){ res(r.result); }; r.onerror=function(){ rej(r.error||new Error("idb")); };
+  }); }
+  function idbPut(k){ return idb().then(function(db){ return new Promise(function(res,rej){ var t=db.transaction(ST,"readwrite"); t.objectStore(ST).put(k,DK); t.oncomplete=res; t.onerror=function(){rej(t.error)}; }); }).catch(function(){}); }
+  function idbGet(){ return idb().then(function(db){ return new Promise(function(res,rej){ var t=db.transaction(ST,"readonly"), q=t.objectStore(ST).get(DK); q.onsuccess=function(){ res(q.result||null); }; q.onerror=function(){ rej(q.error) }; }); }).catch(function(){ return null; }); }
+
+  /* ---------- الحالة ---------- */
+  function loadCfg(){
+    if(cfg) return cfg;
+    try{ cfg=JSON.parse(lsGet(CK)||"null"); }catch(e){ cfg=null; }
+    if(!cfg||typeof cfg!=="object") cfg={v:1,on:0,state:{},last:0,clock:0};
+    if(!cfg.state||typeof cfg.state!=="object") cfg.state={};
+    return cfg;
+  }
+  function saveCfg(){ try{ lsSet(CK,JSON.stringify(cfg)); }catch(e){} }
+
+  function readLocal(){
+    var it=[],ex={};
+    try{ var a=JSON.parse(lsGet(IK)||"[]"); if(Array.isArray(a)) it=a; }catch(e){}
+    try{ var o=JSON.parse(lsGet(EK)||"null"); if(o&&typeof o==="object") ex=o; }catch(e){}
+    return {items:it,extra:ex};
+  }
+  function localToMap(){
+    var L=readLocal(), m={}, E=L.extra||{}, i;
+    L.items.forEach(function(o){ if(o&&o.id!=null) m["i:"+o.id]=o; });
+    [["dr","dr"],["nt","nt"],["cu","cu"],["sp","sp"]].forEach(function(p){
+      (E[p[0]]||[]).forEach(function(o){ if(o&&o.id!=null) m[p[1]+":"+o.id]=o; });
+    });
+    ((E.ao&&E.ao.dr)||[]).forEach(function(o){ if(o&&o.id!=null) m["aod:"+o.id]=o; });
+    var sb=E.sb||{}; Object.keys(sb).forEach(function(k){ m["sb:"+k]=sb[k]; });
+    if(Array.isArray(E.dv)) m["dv"]=E.dv.slice();
+    if(E.ao){ if(E.ao.h) m["aoh"]=E.ao.h; if(E.ao.s) m["aos"]=E.ao.s; }
+    if(E.op) m["op"]=E.op;
+    var known={dr:1,nt:1,cu:1,sp:1,dv:1,sb:1,ao:1,op:1};
+    Object.keys(E).forEach(function(k){ if(!known[k]) m["ex:"+k]=E[k]; });
+    return m;
+  }
+  function byIdDesc(a,b){ return (b.id||0)-(a.id||0); }
+  function mapToLocal(m){
+    var items=[], dr=[], nt=[], cu=[], sp=[], aod=[], sb={}, dv=[], ao={dr:[],h:"",s:""}, op={cu:1,rp:1,sr:1}, extra={}, k, v;
+    Object.keys(m).forEach(function(k){
+      var e=m[k]; if(!e||e.x) return; v=e.v;
+      if(k.slice(0,2)==="i:") items.push(v);
+      else if(k.slice(0,3)==="dr:") dr.push(v);
+      else if(k.slice(0,3)==="nt:") nt.push(v);
+      else if(k.slice(0,3)==="cu:") cu.push(v);
+      else if(k.slice(0,3)==="sp:") sp.push(v);
+      else if(k.slice(0,4)==="aod:") aod.push(v);
+      else if(k.slice(0,3)==="sb:") sb[k.slice(3)]=v;
+      else if(k==="dv") dv=Array.isArray(v)?v:[];
+      else if(k==="aoh") ao.h=v;
+      else if(k==="aos") ao.s=v;
+      else if(k==="op") { if(v&&typeof v==="object") op={cu:v.cu?1:0,rp:v.rp?1:0,sr:v.sr?1:0}; }
+      else if(k.slice(0,3)==="ex:") extra[k.slice(3)]=v;
+    });
+    items.sort(function(a,b){ return (a.id||0)-(b.id||0); });
+    dr.sort(byIdDesc); nt.sort(byIdDesc); cu.sort(byIdDesc); sp.sort(byIdDesc); aod.sort(byIdDesc);
+    var out={dr:dr,nt:nt,cu:cu,dv:dv,sp:sp,sb:sb,ao:ao,op:op};
+    Object.keys(extra).forEach(function(k){ out[k]=extra[k]; });
+    return {items:items,extra:out};
+  }
+
+  function bump(m){
+    var mx=cfg.clock||0;
+    Object.keys(m).forEach(function(k){ var u=m[k]&&m[k].u||0; if(u>mx) mx=u; });
+    cfg.clock=mx;
+  }
+  function capture(){
+    var cur=localToMap(), st=cfg.state||{}, t=now(), ch=false;
+    if(t<=cfg.clock) t=cfg.clock+1;
+    Object.keys(cur).forEach(function(k){
+      var p=st[k];
+      if(!p||p.x||JSON.stringify(p.v)!==JSON.stringify(cur[k])){ st[k]={u:t,v:cur[k]}; ch=true; }
+    });
+    Object.keys(st).forEach(function(k){
+      if(!st[k].x && !Object.prototype.hasOwnProperty.call(cur,k)){
+        if(pend&&pend[k]&&!pend[k].x) return; // لسه مستني ينزل، مش مسح
+        st[k]={u:t,x:1}; ch=true;
+      }
+    });
+    if(ch){ cfg.clock=t; cfg.state=st; saveCfg(); }
+    return ch;
+  }
+  function eqMap(a,b){
+    var ka=Object.keys(a), kb=Object.keys(b);
+    if(ka.length!==kb.length) return false;
+    for(var i=0;i<ka.length;i++){
+      var x=a[ka[i]], y=b[ka[i]];
+      if(!y) return false;
+      if(!!x.x!==!!y.x) return false;
+      if(x.u!==y.u) return false;
+      if(!x.x && JSON.stringify(x.v)!==JSON.stringify(y.v)) return false;
+    }
+    return true;
+  }
+  function merge(a,b){
+    var out={}, ka=Object.keys(a||{}), kb=Object.keys(b||{});
+    ka.forEach(function(k){ out[k]=a[k]; });
+    kb.forEach(function(k){
+      var x=out[k], y=b[k];
+      if(!x){ out[k]=y; return; }
+      if(k==="dv"&&!x.x&&!y.x){ // دمج الموديلات
+        var u=Math.max(x.u,y.u), seen={}, arr=[];
+        (x.v||[]).concat(y.v||[]).forEach(function(s){ if(!seen[s]){ seen[s]=1; arr.push(s); } });
+        out[k]={u:u,v:arr}; return;
+      }
+      out[k]=(y.u>x.u)?y:x;
+    });
+    return out;
+  }
+
+  /* ---------- الشبكة ---------- */
+  function fetchT(url,opt,ms){
+    return new Promise(function(res,rej){
+      var done=false, ac=null;
+      try{ ac=new AbortController(); }catch(e){}
+      var to=setTimeout(function(){ done=true; try{ if(ac) ac.abort(); }catch(e){} rej(new Error("timeout")); },ms||12000);
+      var o=opt||{}; if(ac) o.signal=ac.signal; o.cache="no-store";
+      fetch(url,o).then(function(r){ clearTimeout(to); if(done) return; res(r); },function(e){ clearTimeout(to); if(done) return; rej(e); });
+    });
+  }
+  function cloudGet(){
+    return fetchT(RD+cfg.key+"?t="+now(),{method:"GET"},12000).then(function(r){
+      if(!r.ok) throw new Error("http"+r.status);
+      return r.text();
+    });
+  }
+  function cloudPut(txt){
+    var fd=new FormData(); fd.append("key",cfg.key); fd.append("value",txt);
+    return fetchT(UPD,{method:"POST",body:fd},15000).then(function(r){
+      if(!r.ok) throw new Error("http"+r.status);
+      return r.json().then(function(j){ if(!j||Number(j.status)!==1) throw new Error("write"); return true; },
+        function(){ throw new Error("json"); });
+    });
+  }
+
+  /* ---------- الحالة على الشاشة ---------- */
+  var stt="";
+  function setStatus(t){ stt=t; var e=gid("syst"); if(e) e.textContent=t; var m=gid("sym"); if(m) m.textContent=t; }
+  function stText(){
+    var c=loadCfg();
+    if(!c.on) return "المزامنة مقفولة";
+    if(busy) return "جاري المزامنة…";
+    if(!navigator.onLine) return "مفيش نت";
+    if(!dek) return "محتاج تكتب الكود مرة";
+    if(c.last){
+      var m=Math.round((now()-c.last)/60000);
+      if(m<1) return "متزامن ✅";
+      if(m<60) return "متزامن (آخر مرة من "+m+" دقيقة)";
+      return "متزامن (آخر مرة من "+Math.round(m/60)+" ساعة)";
+    }
+    return "متزامن ✅";
+  }
+
+  /* ---------- تنزيل التعديلات على الجهاز ---------- */
+  function editing(){
+    var ids=["title","price","cost","sup","dbt","nt","da","dn","dq","dw","nx","cn","cd","cp","ci","cr","cw","aa","an","p1","p2","l0","l1","l2","syc","uu"];
+    for(var i=0;i<ids.length;i++){ var e=gid(ids[i]); if(e&&String(e.value||"").length) return true; }
+    var ovs=["inv","srv","xmd"];
+    for(var j=0;j<ovs.length;j++){ var o=gid(ovs[j]); if(o&&o.className.indexOf("hide")<0) return true; }
+    var cx=gid("cx"); if(cx&&cx.className.indexOf("hide")<0) return true;
+    if(document.documentElement.className.indexOf("lkd")>=0) return true;
+    return false;
+  }
+  function applyMerged(m,reload){
+    if(editing()){ pend=merge(pend||{},m); setStatus("فيه بيانات جديدة — هتتنزّل أول ما تخلص"); startRetry(); return false; }
+    var L;
+    try{ L=mapToLocal(m); }catch(e){ return false; }
+    applying=true;
+    try{
+      lsSet(IK,JSON.stringify(L.items));
+      lsSet(EK,JSON.stringify(L.extra));
+      cfg.state=m; bump(m); saveCfg();
+    }catch(e){ applying=false; return false; }
+    applying=false;
+    if(reload){ try{ location.reload(); }catch(e){} }
+    return true;
+  }
+  function startRetry(){
+    if(tmRetry) return;
+    tmRetry=setInterval(function(){
+      if(!pend) { clearInterval(tmRetry); tmRetry=null; return; }
+      if(!editing()){
+        var p=pend; pend=null; clearInterval(tmRetry); tmRetry=null;
+        capture();
+        var m=merge(p,cfg.state);
+        applyMerged(m,true);
+      }
+    },3000);
+  }
+
+  /* ---------- المزامنة ---------- */
+  function sync(manual){
+    var c=loadCfg();
+    if(!c.on){ if(manual) setStatus("المزامنة مقفولة"); return Promise.resolve(); }
+    if(busy) return Promise.resolve();
+    if(!navigator.onLine){ setStatus("مفيش نت"); return Promise.resolve(); }
+    return getDek().then(function(d){
+      if(!d){ setStatus("محتاج تكتب الكود مرة"); return; }
+      busy=true; setStatus("جاري المزامنة…");
+      capture();
+      var local=cfg.state, remoteTxt="", remote=null;
+      return cloudGet().then(function(txt){
+        remoteTxt=txt;
+        if(txt){
+          return dec(txt).then(function(pt){ try{ remote=JSON.parse(pt); }catch(e){ throw new Error("parse"); } },
+            function(){ throw new Error("code"); });
+        }
+      }).then(function(){
+        if(!remote){ // السحابة فاضية → ارفع اللي على الجهاز
+          return enc(JSON.stringify(local)).then(function(t){ return cloudPut(t); }).then(function(){
+            cfg.last=now(); saveCfg(); setStatus("متزامن ✅");
+          });
+        }
+        var merged=merge(remote,local);
+        var chLocal=!eqMap(merged,local), chRemote=!eqMap(merged,remote);
+        function done(){ cfg.last=now(); saveCfg(); setStatus("متزامن ✅"); }
+        function afterUp(){ if(chLocal){ applyMerged(merged,true); } else { cfg.state=merged; bump(merged); } done(); }
+        if(chRemote){
+          return enc(JSON.stringify(merged)).then(function(t){ return cloudPut(t); }).then(afterUp);
+        }
+        if(chLocal){ applyMerged(merged,true); done(); return; }
+        cfg.state=merged; bump(merged); done();
+      });
+    }).catch(function(e){
+      var msg=String(e&&e.message||e);
+      if(msg==="code"){ setStatus("الكود مش مطابق للبيانات اللي على النت"); }
+      else if(msg==="timeout"||msg.indexOf("http")===0||msg==="Failed to fetch"||msg==="load failed"){ setStatus("مفيش نت — البيانات على موبايلك زي ما هي"); }
+      else { setStatus("المزامنة ما اشتغلتش — جرّب تاني"); }
+      lastErr=msg;
+    }).then(function(){ busy=false; refreshBtn(); });
+  }
+  function getDek(){
+    if(dek) return Promise.resolve(dek);
+    return idbGet().then(function(k){ if(k){ dek=k; return k; } return null; });
+  }
+  function scheduleSync(ms){
+    clearTimeout(tmSave);
+    tmSave=setTimeout(function(){ sync(false); },ms||6000);
+  }
+  function refreshBtn(){ var b=gid("sybtn"); if(b){ var s=b.querySelector("span"); if(s) s.textContent=stText(); } }
+
+  /* ---------- الإعداد ---------- */
+  function newCode(){
+    var A="ABCDEFGHJKMNPQRSTUVWXYZ23456789", a=crypto.getRandomValues(new Uint8Array(12)), s="", i;
+    for(i=0;i<12;i++){ s+=A.charAt(a[i]%A.length); if(i===3||i===7) s+="-"; }
+    return "WSH-"+s;
+  }
+  function setup(code){
+    code=norm(code);
+    if(code.length<8) return Promise.reject(new Error("short"));
+    return saltFor(code).then(function(salt){
+      return kekFor(code,salt,ITER).then(function(k){
+        return keyFor(code).then(function(kk){
+          cfg.on=1; cfg.salt=b64(salt); cfg.it=ITER; cfg.key=kk;
+          cfg.clock=cfg.clock||0; cfg.state=cfg.state||{}; saveCfg();
+          dek=k; return idbPut(k);
+        });
+      });
+    });
+  }
+  function openCode(code){
+    code=norm(code);
+    var c=loadCfg();
+    if(!c.salt) return Promise.reject(new Error("nocfg"));
+    return kekFor(code,ub64(c.salt),c.it||ITER).then(function(k){ dek=k; return idbPut(k); });
+  }
+
+  /* ---------- الشاشة ---------- */
+  function renderSync(){
+    var c=loadCfg(), h='<button class="cx" type="button" onclick="X.go(\'\')">→ رجوع</button>';
+    h+='<div class="bx"><strong>🔄 المزامنة بين الجهازين</strong>';
+    if(!c.on){
+      h+='<p class="bm">بياناتك بتتحفظ على النت <b>مشفرة</b> بكود سري، ومش حد يقدر يقراها. أي جهاز تاني تكتب فيه نفس الكود هيلاقي نفس البيانات.</p>';
+      h+='<label for="syc">كود المزامنة</label><input id="syc" dir="ltr" autocomplete="off" data-micdone="1" placeholder="WSH-XXXX-XXXX-XXXX">';
+      h+='<button class="save" type="button" onclick="SYC.on()">فعّل المزامنة</button>';
+      h+='<button class="cx" type="button" style="margin-top:8px" onclick="SYC.gen()">اعمل كود جديد</button>';
+    } else {
+      h+='<p class="bm" id="sym">'+stText()+'</p>';
+      h+='<p class="bm">بصمة الكود: <b dir="ltr">'+esc(c.fp||"")+'</b> — لازم تكون نفس البصمة على الجهاز التاني.</p>';
+      h+='<button class="save" type="button" onclick="SYC.now()">مزامنة دلوقتي</button>';
+      if(!dek) h+='<button class="cx" type="button" style="margin-top:8px" onclick="SYC.askCode()">اكتب الكود عشان المزامنة تشتغل لوحدها</button>';
+      h+='<button class="cx" type="button" style="margin-top:8px" onclick="SYC.off()">إيقاف المزامنة</button>';
+    }
+    h+='<p class="bm" id="sym2"></p></div>';
+    var ext=gid("ext"); if(ext) ext.innerHTML=h;
+    var b=gid("sybtn"); if(b){ var s=b.querySelector("span"); if(s) s.textContent=stText(); }
+  }
+  function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+  function msg(t){ var m=gid("sym2"); if(m) m.textContent=t; }
+
+  window.SYC={
+    open:function(){ loadCfg(); if(window.X&&X.go){ X.go("sy"); } renderSync(); refreshBtn(); },
+    gen:function(){ var i=gid("syc"); if(i){ i.value=newCode(); msg("الكود ده اتولّد على جهازك. اكتبه في مكان آمن واكتبه على الجهاز التاني."); } },
+    on:function(){
+      var i=gid("syc"), code=i?i.value:"";
+      if(norm(code).length<8){ msg("اكتب الكود أو اضغط «اعمل كود جديد» الأول"); return; }
+      msg("جاري التجهيز…");
+      var had=loadCfg().on;
+      loadCfg().on=1;
+      setup(code).then(function(){
+        loadCfg().fp=null;
+        return sha("fp|"+norm(code)).then(function(h){ loadCfg().fp=hex(h).slice(0,6).toUpperCase(); saveCfg(); });
+      }).then(function(){
+        renderSync(); setStatus("جاري المزامنة…");
+        return sync(true);
+      }).then(function(){ renderSync(); msg("تمام. اكتب نفس الكود على الجهاز التاني."); })
+      .catch(function(e){
+        if(String(e&&e.message)==="short"){ loadCfg().on=had?1:0; saveCfg(); msg("الكود قصير — لازم 8 حروف على الأقل"); }
+        else { loadCfg().on=had?1:0; saveCfg(); msg("حصلت مشكلة في التجهيز. جرّب تاني."); }
+      });
+    },
+    now:function(){ renderSync(); sync(true); },
+    off:function(){
+      var c=loadCfg(); c.on=0; saveCfg(); renderSync(); setStatus("المزامنة مقفولة");
+      msg("اتقفلت. بياناتك على موبايلك زي ما هي، والنسخة اللي على النت لسه موجودة لو رجعت فعّلتها.");
+    },
+    askCode:function(){
+      var ext=gid("ext"); if(!ext) return;
+      var c=loadCfg();
+      ext.innerHTML='<button class="cx" type="button" onclick="SYC.open()">→ رجوع</button><div class="bx"><strong>اكتب كود المزامنة</strong><p class="bm">عشان المزامنة تشتغل لوحدها من غير ما تكتبه كل مرة.</p><label for="syc">الكود</label><input id="syc" dir="ltr" autocomplete="off" data-micdone="1"><button class="save" type="button" onclick="SYC.openCode()">تأكيد</button><p class="bm" id="sym2"></p></div>';
+    },
+    openCode:function(){
+      var i=gid("syc"), code=i?i.value:"";
+      if(norm(code).length<8){ msg("اكتب الكود"); return; }
+      msg("جاري الفتح…");
+      openCode(code).then(function(){ return keyFor(code); }).then(function(k){
+        if(k!==loadCfg().key){ msg("الكود مش مطابق للكود اللي اتظبط بيه الجهاز"); return; }
+        renderSync(); sync(true);
+      }).catch(function(){ msg("الكود غلط"); });
+    }
+  };
+
+  /* ---------- التشغيل ---------- */
+  function injectBtn(){
+    var ext=gid("ext");
+    if(!ext||gid("sybtn")) return;
+    if(ext.querySelector("button[onclick*=\"X.go('st')\"]")){
+      var b=document.createElement("button");
+      b.type="button"; b.id="sybtn"; b.className="cx";
+      b.style.cssText="text-align:right;padding:15px;margin-top:10px";
+      b.innerHTML="🔄 مزامنة بين الجهازين · <span>"+esc(stText())+"</span>";
+      b.onclick=function(){ SYC.open(); };
+      ext.appendChild(b);
+    }
+  }
+  function boot(){
+    loadCfg();
+    try{
+      var mo=new MutationObserver(function(){ injectBtn(); });
+      var ext=gid("ext"); if(ext) mo.observe(ext,{childList:true});
+      mo.observe(document.body,{childList:true,subtree:true});
+    }catch(e){}
+    try{
+      var P=Storage.prototype, orig=P.setItem;
+      P.setItem=function(k,v){ var r=orig.apply(this,arguments); if(!applying&&(k===IK||k===EK)){ scheduleSync(6000); } return r; };
+    }catch(e){}
+    document.addEventListener("visibilitychange",function(){ if(!document.hidden){ if(pend&&!editing()){ var m=pend; pend=null; applyMerged(m,true); } else scheduleSync(1500); } });
+    window.addEventListener("online",function(){ scheduleSync(1500); });
+    setInterval(function(){ if(!busy&&loadCfg().on) sync(false); },180000);
+    setTimeout(function(){ injectBtn(); if(loadCfg().on) sync(false); },3000);
+  }
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",boot); else boot();
+})();
+
+</script>
 </body>
 </html>
