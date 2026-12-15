@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<script>var APP_V=13;(function(){function sw(h){if(window.__sw)return;window.__sw=1;document.open();document.write(h);document.close()}try{var o=JSON.parse(localStorage.getItem("sm_ov")||"null");if(o&&o.html){document.addEventListener("DOMContentLoaded",function(){if(o.v>APP_V||document.querySelectorAll("#bnav").length>1)sw(o.html)})}}catch(e){}})();</script>
+<script>var APP_V=14;(function(){function sw(h){if(window.__sw)return;window.__sw=1;document.open();document.write(h);document.close()}try{var o=JSON.parse(localStorage.getItem("sm_ov")||"null");if(o&&o.html){document.addEventListener("DOMContentLoaded",function(){if(o.v>APP_V||document.querySelectorAll("#bnav").length>1)sw(o.html)})}}catch(e){}})();</script>
 <title>حسابات الورشة</title>
 <meta name="claude:search" content="برنامج حسابات لورشة صيانة موبايلات. فيه تبويب للورشة (إيراد الشغل وتكلفة القطع والربح)، وتبويب منفصل للمصاريف، وتبويب للموردين اللي بتشتري منهم القطع. بيشتغل على الموبايل بالعربي وتقدر تعدّل أي حاجة سجلتها، وفيه نسخ احتياطي للبيانات. شبه دفتر يومية رقمي.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -846,6 +846,8 @@ draw();banner();setTimeout(function(){g("bkb").innerHTML=""},7000);var st0=g("st
 <style id="miccss">
 .mwrap{display:flex;gap:6px;align-items:center;margin-top:8px}
 .mwrap>input,.mwrap>textarea{margin-top:0!important;flex:1 1 auto;min-width:0}
+.mcol{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:2px;max-width:150px}
+.mstat{font-size:11px;color:#0b7a63;line-height:1.2;text-align:center;word-break:break-word}
 .mbtn{flex:0 0 auto;width:42px;height:42px;border-radius:50%;border:1px solid #0b7a63;background:#fff;color:#0b7a63;font-size:19px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 .mbtn:active{background:#e6f4ef}
 .mbtn.on{background:#c62828;border-color:#c62828;color:#fff;animation:mp 1s infinite}
@@ -855,10 +857,70 @@ draw();banner();setTimeout(function(){g("bkb").innerHTML=""},7000);var st0=g("st
 <script id="micscript">
 (function(){
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if(!SR) return;
   var busy=null;
+  /* ===== جسر الأندرويد: الصوت بييجي من التطبيق نفسه (SpeechRecognizer) ===== */
+  var nat=null;
+  function nmsg(code){
+    switch(String(code||"")){
+      case "": return "";
+      case "permission": case "insufficient-permissions": return "المايك مش مسموح للتطبيق. افتح الإعدادات ← التطبيقات ← حسابات الورشة ← الأذونات ← المايك ← اسمح، وجرّب تاني.";
+      case "no-recognizer": return "مفيش محرك تعرّف على الكلام على الجهاز. نزّل تطبيق Google من المتجر وجرّب تاني.";
+      case "no-match": case "speech-timeout": return "مسِمتش حاجة. جرّب تاني واتكلم أقرب للمايك.";
+      case "network": case "network-timeout": return "محتاج نت عشان يسمعك.";
+      case "audio": return "مفيش مايك متاح.";
+      case "busy": return "المايك مشغول. استنى لحظة وجرّب تاني.";
+      case "server": case "server-disconnected": return "خدمة الصوت مش متاحة دلوقتي. جرّب تاني.";
+      case "client": return "مش قادر يسمع. جرّب تاني.";
+      case "too-many-requests": return "طلبات كتير على الصوت. استنى شوية وجرّب تاني.";
+      case "language-not-supported": return "التعرّف على الكلام بالعربي مش مدعوم على الجهاز.";
+      default: return "مش عارف يسمع ("+code+"). جرّب تاني.";
+    }
+  }
+  function natOff(){
+    try{ if(window.AndroidSpeech && window.AndroidSpeech.stop) window.AndroidSpeech.stop(); }catch(e){}
+  }
+  function natFinish(){
+    var n=nat; if(!n) return;
+    nat=null;
+    natOff();
+    n.b.classList.remove("on");
+    if(n.got){
+      n.el.dispatchEvent(new Event("change",{bubbles:true}));
+      n.st.textContent="";
+    } else if(n.st.textContent.indexOf("بتسمع")===0){
+      n.st.textContent="مسِمتش حاجة. جرّب تاني.";
+    }
+    setTimeout(function(){ if(!nat && n.st.textContent && n.st.textContent.indexOf("بتسمع")!==0) n.st.textContent=""; }, 6000);
+  }
+  window.__androidSpeechResult=function(txt,isFinal){
+    var n=nat; if(!n) return;
+    txt=String(txt==null?"":txt);
+    if(txt){
+      n.got=txt;
+      n.el.value=(n.base?n.base+" ":"")+txt;
+      n.el.dispatchEvent(new Event("input",{bubbles:true}));
+      n.st.textContent="بتسمع… "+txt.slice(-24);
+    }
+    if(isFinal) natFinish();
+  };
+  window.__androidSpeechError=function(code){
+    var n=nat; if(!n) return;
+    var m=nmsg(code);
+    natFinish();
+    if(m) n.st.textContent=m;
+  };
+  function msgFor(code){
+    switch(code){
+      case "not-allowed": case "service-not-allowed": return "المايك مش مسموح. افتح إعدادات الآيفون ← سفاري ← المايك واسمح له.";
+      case "no-speech": return "مسِمتش حاجة. جرّب تاني واتكلم أقرب للمايك.";
+      case "audio-capture": return "مفيش مايك متاح.";
+      case "network": return "محتاج نت عشان يسمعك.";
+      case "aborted": return "";
+      default: return "مش عارف يسمع. جرّب تاني.";
+    }
+  }
   function supported(el){
-    if(!el || el.tagName!=="INPUT" && el.tagName!=="TEXTAREA") return false;
+    if(!el || (el.tagName!=="INPUT" && el.tagName!=="TEXTAREA")) return false;
     if(el.tagName==="INPUT"){
       var t=(el.type||"text").toLowerCase();
       if(["date","file","hidden","password","checkbox","radio","color","range"].indexOf(t)>=0) return false;
@@ -872,28 +934,52 @@ draw();banner();setTimeout(function(){g("bkb").innerHTML=""},7000);var st0=g("st
     var wrap=document.createElement("div");
     wrap.className="mwrap";
     el.parentNode.insertBefore(wrap, el);
+    var col=document.createElement("div");
+    col.className="mcol";
     var b=document.createElement("button");
-    b.type="button"; b.className="mbtn"; b.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0"></path><line x1="12" y1="18" x2="12" y2="22"></line><line x1="8" y1="22" x2="16" y2="22"></line></svg>';
+    b.type="button"; b.className="mbtn";
+    b.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0"></path><line x1="12" y1="18" x2="12" y2="22"></line><line x1="8" y1="22" x2="16" y2="22"></line></svg>';
     b.setAttribute("aria-label","اكتب بالصوت");
-    wrap.appendChild(el); wrap.appendChild(b);
+    var st=document.createElement("div");
+    st.className="mstat"; st.textContent="";
+    col.appendChild(b); col.appendChild(st);
+    wrap.appendChild(el); wrap.appendChild(col);
     b.onclick=function(ev){
       ev.preventDefault(); ev.stopPropagation();
-      if(busy){ try{busy.stop()}catch(e){} busy=null; }
-      if(b.classList.contains("on")){ b.classList.remove("on"); return; }
+      if(window.AndroidSpeech){
+        if(nat){ natFinish(); return; }
+        nat={el:el,b:b,st:st,base:(el.value||""),got:""};
+        b.classList.add("on"); st.textContent="بتسمع… اتكلم";
+        try{ window.AndroidSpeech.start("ar-EG"); }
+        catch(err){ nat=null; b.classList.remove("on"); st.textContent="مش قادر يبدأ. جرّب تاني."; }
+        return;
+      }
+      if(!SR){ st.textContent="المتصفح ده مش بيدعم الصوت. استخدم مايك الكيبورد."; return; }
+      if(busy){ try{busy.stop()}catch(e){} busy=null; b.classList.remove("on"); st.textContent=""; return; }
+      if(b.classList.contains("on")){ b.classList.remove("on"); st.textContent=""; return; }
       var r=new SR();
       r.lang="ar-EG"; r.interimResults=true; r.continuous=false; r.maxAlternatives=1;
-      var base=el.value||"";
-      busy=r; b.classList.add("on");
+      var base=el.value||"", got="";
+      busy=r; b.classList.add("on"); st.textContent="بتسمع… اتكلم";
+      r.onstart=function(){ st.textContent="بتسمع… اتكلم"; };
       r.onresult=function(e){
         var txt="";
         for(var i=e.resultIndex;i<e.results.length;i++) txt+=e.results[i][0].transcript;
+        got=txt;
         el.value=(base?base+" ":"")+txt;
-        el.dispatchEvent(new Event("input",{bubbles:true}));
-        el.dispatchEvent(new Event("change",{bubbles:true}));
+        st.textContent="بتسمع… "+txt.slice(-24);
       };
-      r.onerror=function(){ b.classList.remove("on"); busy=null; };
-      r.onend=function(){ b.classList.remove("on"); if(busy===r) busy=null; };
-      try{ r.start(); }catch(e){ b.classList.remove("on"); busy=null; }
+      r.onerror=function(e){ st.textContent=msgFor(e.error||""); };
+      r.onend=function(){
+        b.classList.remove("on"); if(busy===r) busy=null;
+        if(got){
+          el.dispatchEvent(new Event("input",{bubbles:true}));
+          el.dispatchEvent(new Event("change",{bubbles:true}));
+          st.textContent="";
+        } else if(st.textContent.indexOf("بتسمع")===0){ st.textContent="مسِمتش حاجة. جرّب تاني."; }
+        setTimeout(function(){ if(!busy && st.textContent && st.textContent.indexOf("بتسمع")!==0) st.textContent=""; }, 6000);
+      };
+      try{ r.start(); }catch(err){ b.classList.remove("on"); busy=null; st.textContent="مش قادر يبدأ. جرّب تاني."; }
     };
   }
   function scan(root){
