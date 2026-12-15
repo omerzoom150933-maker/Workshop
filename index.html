@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<script>var APP_V=11;(function(){function sw(h){if(window.__sw)return;window.__sw=1;document.open();document.write(h);document.close()}try{var o=JSON.parse(localStorage.getItem("sm_ov")||"null");if(o&&o.html){document.addEventListener("DOMContentLoaded",function(){if(o.v>APP_V||document.querySelectorAll("#bnav").length>1)sw(o.html)})}}catch(e){}})();</script>
+<script>var APP_V=12;(function(){function sw(h){if(window.__sw)return;window.__sw=1;document.open();document.write(h);document.close()}try{var o=JSON.parse(localStorage.getItem("sm_ov")||"null");if(o&&o.html){document.addEventListener("DOMContentLoaded",function(){if(o.v>APP_V||document.querySelectorAll("#bnav").length>1)sw(o.html)})}}catch(e){}})();</script>
 <title>حسابات الورشة</title>
 <meta name="claude:search" content="برنامج حسابات لورشة صيانة موبايلات. فيه تبويب للورشة (إيراد الشغل وتكلفة القطع والربح)، وتبويب منفصل للمصاريف، وتبويب للموردين اللي بتشتري منهم القطع. بيشتغل على الموبايل بالعربي وتقدر تعدّل أي حاجة سجلتها، وفيه نسخ احتياطي للبيانات. شبه دفتر يومية رقمي.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -378,11 +378,11 @@ html.lkd #lk{display:flex}.lkb{width:100%;max-width:340px}.lkb input{margin-top:
     var X=window.SUPX, old=X?X.old(k):null, since=old?old.d:"";
     var from=(!all&&sFrom&&sFrom>since)?sFrom:since, to=(!all&&sTo)?sTo:"9999-12-31";
     var P=[];
-    items.forEach(function(i){ if(i.kind==="job"&&i.cost>0&&((i.supplier||"").trim()||"بدون مورّد")===k&&i.date>=since) P.push({id:i.id,d:i.date,t:"job",n:i.title,a:i.cost}); });
-    (X?X.ent(k):[]).forEach(function(e){ if(e.t==="take"&&e.d>=since) P.push({id:e.id,d:e.d,t:"take",n:e.n||"بند",a:e.a}); });
+    items.forEach(function(i){ if(i.kind==="job"&&i.cost>0&&((i.supplier||"").trim()||"بدون مورّد")===k) P.push({id:i.id,d:i.date,t:"job",n:i.title,a:i.cost}); });
+    (X?X.ent(k):[]).forEach(function(e){ if(e.t==="take") P.push({id:e.id,d:e.d,t:"take",n:e.n||"بند",a:e.a}); });
     var prev=old?old.a:0, buy=0, paid=0, rows=[];
     P.forEach(function(r){ if(r.d<from) prev+=r.a; else if(r.d<=to){ buy+=r.a; rows.push(r); } });
-    (X?X.pays(k):[]).forEach(function(p){ if(p.d<since) return; if(p.d<from) prev-=p.a; else if(p.d<=to){ paid+=p.a; rows.push({id:p.id,d:p.d,t:"pay",n:"سداد ("+(p.src==="insta"?"إنستا":"كاش")+")",a:p.a}); } });
+    (X?X.pays(k):[]).forEach(function(p){ if(p.d<from) prev-=p.a; else if(p.d<=to){ paid+=p.a; rows.push({id:p.id,d:p.d,t:"pay",n:"سداد ("+(p.src==="insta"?"إنستا":"كاش")+")",a:p.a}); } });
     var R=(X?X.ent(k):[]).filter(function(e){ return e.t==="ret"&&e.d>=from&&e.d<=to; }).map(function(e){ return {id:e.id,d:e.d,t:"ret",n:e.n||"بند",a:e.a}; });
     rows.sort(byDate); R.sort(byDate);
     return {old:old,since:since,from:from,to:to,prev:prev,buy:buy,paid:paid,fin:prev+buy-paid,rows:rows,rets:R};
@@ -394,7 +394,7 @@ html.lkd #lk{display:flex}.lkb{width:100%;max-width:340px}.lkb input{margin-top:
     var t=document.createElement("button"); t.type="button"; t.className="cx"; li.appendChild(t);
     var f=document.createElement("div"); li.appendChild(f);
     function inp(ph,m,type){ var e=document.createElement("input"); e.placeholder=ph; if(m) e.inputMode=m; if(type) e.type=type; e.style.marginTop="8px"; f.appendChild(e); return e; }
-    var na=inp("اسم المورد"); na.setAttribute("list","sups"); var am=inp("الحساب القديم (جنيه)","decimal"), da=inp("","","date"); da.value=today();
+    var na=inp("اسم المورد"); na.setAttribute("list","sups"); var am=inp("الحساب القديم (جنيه)","decimal"); var dl=document.createElement("div"); dl.textContent="تاريخ الحساب القديم (الشغل اللي بعده بيتحسب عليه)"; dl.style.cssText="margin-top:10px;font-size:13px;color:var(--mute)"; f.appendChild(dl); var da=inp("","","date"); da.value=today();
     var sv=document.createElement("button"); sv.type="button"; sv.className="save"; sv.style.marginTop="8px"; sv.textContent="حفظ المورد وحسابه القديم"; f.appendChild(sv);
     sv.onclick=function(){ var n=na.value.trim(); if(!n||am.value==="") return; X.setOld(n,nn(am.value),da.value||today()); addOpen=false; render(); };
     function sh(){ f.style.display=addOpen?"block":"none"; t.textContent=(addOpen?"− ":"+ ")+"إضافة مورد بحسابه القديم"; }
@@ -539,7 +539,7 @@ html.lkd #lk{display:flex}.lkb{width:100%;max-width:340px}.lkb input{margin-top:
       var extra=0; (X?X.allEnt():[]).forEach(function(e){ if(inRange(e.d)) extra+=(e.t==="take"?e.a:-e.a); });
       big=-(parts+extra);
       put(1,"عدد الموردين",Object.keys(known).filter(function(k){return k!=="بدون مورّد";}).length);
-      put(2,"أكبر مورّد",names.length?names[0]:"-");
+      put(2,"أكبر مورّد",(function(){var ks=Object.keys(known).filter(function(x){return x!=="بدون مورّد"});if(!ks.length)return "-";ks.sort(function(a,b){return supCalc(b).rem-supCalc(a).rem});return ks[0]})());
       put(3,"بدون مورّد",fmt(sup["بدون مورّد"]?sup["بدون مورّد"].sum:0));
       supAdd(ul); supFilter(ul);
       var slist=Object.keys(known).filter(function(k){ return k!=="بدون مورّد"||sup[k]; });
