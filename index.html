@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<script>var APP_V=14;(function(){function sw(h){if(window.__sw)return;window.__sw=1;document.open();document.write(h);document.close()}try{var o=JSON.parse(localStorage.getItem("sm_ov")||"null");if(o&&o.html){document.addEventListener("DOMContentLoaded",function(){if(o.v>APP_V||document.querySelectorAll("#bnav").length>1)sw(o.html)})}}catch(e){}})();</script>
+<script>var APP_V=18;(function(){function sw(h){if(window.__sw)return;window.__sw=1;document.open();document.write(h);document.close()}try{var o=JSON.parse(localStorage.getItem("sm_ov")||"null");if(o&&o.html){document.addEventListener("DOMContentLoaded",function(){if(o.v>APP_V||document.querySelectorAll("#bnav").length>1)sw(o.html)})}}catch(e){}})();</script>
 <title>حسابات الورشة</title>
 <meta name="claude:search" content="برنامج حسابات لورشة صيانة موبايلات. فيه تبويب للورشة (إيراد الشغل وتكلفة القطع والربح)، وتبويب منفصل للمصاريف، وتبويب للموردين اللي بتشتري منهم القطع. بيشتغل على الموبايل بالعربي وتقدر تعدّل أي حاجة سجلتها، وفيه نسخ احتياطي للبيانات. شبه دفتر يومية رقمي.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -860,6 +860,7 @@ draw();banner();setTimeout(function(){g("bkb").innerHTML=""},7000);var st0=g("st
   var busy=null;
   /* ===== جسر الأندرويد: الصوت بييجي من التطبيق نفسه (SpeechRecognizer) ===== */
   var nat=null;
+  function isIOS(){ try{ return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1); }catch(e){ return false; } }
   function nmsg(code){
     switch(String(code||"")){
       case "": return "";
@@ -911,7 +912,9 @@ draw();banner();setTimeout(function(){g("bkb").innerHTML=""},7000);var st0=g("st
   };
   function msgFor(code){
     switch(code){
-      case "not-allowed": case "service-not-allowed": return "المايك مش مسموح. افتح إعدادات الآيفون ← سفاري ← المايك واسمح له.";
+      case "not-allowed": case "service-not-allowed":
+        return isIOS() ? "المايك مش مسموح. افتح إعدادات الآيفون ← سفاري ← المايك واسمح له."
+                        : "المايك مش متاح. اتأكد إن إذن المايك مسموح للتطبيق أو للمتصفح، وجرّب تاني.";
       case "no-speech": return "مسِمتش حاجة. جرّب تاني واتكلم أقرب للمايك.";
       case "audio-capture": return "مفيش مايك متاح.";
       case "network": return "محتاج نت عشان يسمعك.";
@@ -946,12 +949,13 @@ draw();banner();setTimeout(function(){g("bkb").innerHTML=""},7000);var st0=g("st
     wrap.appendChild(el); wrap.appendChild(col);
     b.onclick=function(ev){
       ev.preventDefault(); ev.stopPropagation();
+      if(window.__workshopNoBridge){ st.textContent="أنت جوه التطبيق بس الصوت مش متاح فيه. نزّل آخر نسخة من التطبيق وجرّب تاني."; return; }
       if(window.AndroidSpeech){
         if(nat){ natFinish(); return; }
         nat={el:el,b:b,st:st,base:(el.value||""),got:""};
         b.classList.add("on"); st.textContent="بتسمع… اتكلم";
         try{ window.AndroidSpeech.start("ar-EG"); }
-        catch(err){ nat=null; b.classList.remove("on"); st.textContent="مش قادر يبدأ. جرّب تاني."; }
+        catch(err){ nat=null; b.classList.remove("on"); st.textContent="الصوت مش متاح في التطبيق ده. نزّل آخر نسخة من التطبيق وجرّب تاني."; }
         return;
       }
       if(!SR){ st.textContent="المتصفح ده مش بيدعم الصوت. استخدم مايك الكيبورد."; return; }
